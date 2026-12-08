@@ -1,0 +1,55 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Descomprimir minijuego.zip
+        run: |
+          mkdir -p build/www build/tmp_zip
+          unzip -o minijuego.zip -d build/tmp_zip
+          INDEX=$(find build/tmp_zip -name index.html -not -path '*__MACOSX*' | head -n 1)
+          if [ -z "$INDEX" ]; then echo "No se encontro index.html dentro de minijuego.zip"; exit 1; fi
+          cp -r "$(dirname "$INDEX")"/. build/www/
+          rm -rf build/tmp_zip
+
+      - name: Preparar proyecto Android
+        working-directory: build
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          echo '{"appId":"com.cinna.pastelitos","appName":"Cinnamon Pastelitos","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          sed -i 's/<activity/<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+
+      - name: Compilar APK
+        working-directory: build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinnamon-pastelitos-apk
+          path: build/android/app/build/outputs/apk/debug/app-debug.apk
