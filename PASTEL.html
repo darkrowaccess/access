@@ -14,7 +14,7 @@
         body {
             cursor: url('cursor_cinna.png'), auto;
         }
-        #gameContainer {
+        #gameContainer, #gameContainer2 {
             display: flex;
             justify-content: center;
             align-items: center;
@@ -24,10 +24,11 @@
             border: 2px solid #ccc;
             box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
         }
-        #gameCanvas {
+        #gameCanvas, #gameCanvas2 {
             background-color: #f9f9f9; /* Fondo gris pastel para el canvas */
             border: 2px solid #ccc;
             border-radius: 5px;
+            touch-action: none;
         }
     </style>
 </head>
@@ -151,17 +152,40 @@
                     </div>
                 </div>
             </div>
-            <!-- Producto Juego -->
+
+            <!-- Producto Juego 1 -->
             <div class="col-md-4">
                 <div class="card product-card">
-                    <div class="card-body">
+                    <div class="card-body text-center">
                         <h5 class="card-title">Mini Juego</h5>
                         <div id="gameContainer">
                             <canvas id="gameCanvas" width="200" height="300"></canvas>
                         </div>
                         <div class="mt-3">
-                             <button id="pauseButton" class="btn btn-danger mr-2">Pausar</button>
-                             <button id="resumeButton" class="btn btn-success">Reanudar</button>
+                            <button id="pauseButton" class="btn btn-danger mr-2">Pausar</button>
+                            <button id="resumeButton" class="btn btn-success">Reanudar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Producto Juego 2 -->
+            <div class="col-md-4">
+                <div class="card product-card">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Mini Juego estilo Nintendo</h5>
+                        <div id="gameContainer2">
+                            <canvas id="gameCanvas2" width="200" height="300"></canvas>
+                        </div>
+                        <!-- Botones de control -->
+                        <div class="mt-3 d-flex justify-content-center">
+                            <button id="leftButton" class="btn btn-primary mr-3">⬅️</button>
+                            <button id="rightButton" class="btn btn-primary">➡️</button>
+                        </div>
+                        <!-- Botones pausa/reanudar -->
+                        <div class="mt-3">
+                            <button id="pauseButton2" class="btn btn-danger mr-2">Pausar</button>
+                            <button id="resumeButton2" class="btn btn-success">Reanudar</button>
                         </div>
                     </div>
                 </div>
@@ -175,246 +199,222 @@
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     <!-- Custom JavaScript -->
     <script src="script_pastel.js"></script>
-    
-    <!-- Juego JavaScript -->
+
+    <!-- Juego 1 -->
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
+    document.addEventListener('DOMContentLoaded', function() {
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
 
-    const playerImg = new Image();
-    playerImg.src = 'cursor_cinna.png';
+        const playerImg = new Image();
+        playerImg.src = 'cursor_cinna.png';
 
-    const player = { x: 90, y: 250, width: 50, height: 50 };
+        const player = { x: 90, y: 250, width: 50, height: 50 };
 
-    const cakes = [];
-    let score = 0;
-    let animationId = null;
-    let isPaused = false;
+        const cakes = [];
+        let score = 0;
+        let animationId = null;
+        let isPaused = false;
 
-    function drawPlayer() {
-        ctx.drawImage(playerImg, player.x, player.y, player.width, player.height);
-    }
+        function drawPlayer() {
+            ctx.drawImage(playerImg, player.x, player.y, player.width, player.height);
+        }
 
-    function createCake() {
-        const emoji = '🍰';
-        const cake = { x: Math.random() * (canvas.width - 30), y: 0, size: 30 };
-        cakes.push(cake);
-    }
+        function createCake() {
+            if (isPaused) return;
+            cakes.push({ x: Math.random() * (canvas.width - 30), y: 0, size: 30 });
+        }
 
-    function updateCakes() {
-        cakes.forEach(cake => {
-            cake.y += 2;
+        function updateCakes() {
+            // Se recorre al revés para poder borrar sin saltarse elementos
+            for (let i = cakes.length - 1; i >= 0; i--) {
+                const cake = cakes[i];
+                cake.y += 2;
 
-            if (cake.x < player.x + player.width &&
-                cake.x + cake.size > player.x &&
-                cake.y < player.y + player.height &&
-                cake.y + cake.size > player.y) {
-                score++;
-                cake.y = canvas.height + 100;
-                cake.x = Math.random() * (canvas.width - 40);
+                const caught =
+                    cake.x < player.x + player.width &&
+                    cake.x + cake.size > player.x &&
+                    cake.y - cake.size < player.y + player.height &&
+                    cake.y > player.y;
+
+                if (caught) {
+                    score++;
+                    cakes.splice(i, 1);
+                } else if (cake.y - cake.size > canvas.height) {
+                    cakes.splice(i, 1);
+                }
             }
+        }
 
-            if (cake.y > canvas.height) {
-                const index = cakes.indexOf(cake);
-                cakes.splice(index, 1);
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawCakes() {
+            cakes.forEach(cake => {
+                ctx.font = cake.size + 'px sans-serif';
+                ctx.fillText('🍰', cake.x, cake.y);
+            });
+        }
+
+        function drawScore() {
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#000';
+            ctx.fillText('Pasteles comidos: ' + score, 10, 20);
+        }
+
+        function gameLoop() {
+            clearCanvas();
+            drawPlayer();
+            updateCakes();
+            drawCakes();
+            drawScore();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function pauseGame() {
+            if (!isPaused) {
+                cancelAnimationFrame(animationId);
+                isPaused = true;
             }
-        });
-    }
-
-    function clearCanvas() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-
-    function drawCakes() {
-        cakes.forEach(cake => {
-            ctx.font = cake.size + 'px sans-serif';
-            ctx.fillText('🍰', cake.x, cake.y);
-        });
-    }
-
-    function drawScore() {
-        ctx.font = '16px Arial';
-        ctx.fillStyle = '#000';
-        ctx.fillText('Pasteles comidos: ' + score, 10, 20);
-    }
-
-    function gameLoop() {
-        clearCanvas();
-        drawPlayer();
-        updateCakes();
-        drawCakes();
-        drawScore();
-        animationId = requestAnimationFrame(gameLoop);
-    }
-
-    function pauseGame() {
-        if (!isPaused) {
-            cancelAnimationFrame(animationId);
-            isPaused = true;
         }
-    }
 
-    function resumeGame() {
-        if (isPaused) {
-            isPaused = false;
-            gameLoop();
-        }
-    }
-
-    document.addEventListener('keydown', function(event) {
-        if (event.key === 'ArrowLeft' && player.x > 0) {
-            player.x -= 20;
-        } else if (event.key === 'ArrowRight' && player.x < canvas.width - player.width) {
-            player.x += 20;
-        }
-    });
-
-    canvas.addEventListener('touchstart', function(event) {
-        const touchX = event.touches[0].clientX - canvas.getBoundingClientRect().left;
-        const canvasCenterX = canvas.width / 2;
-
-        if (touchX < canvasCenterX && player.x > 0) {
-            player.x -= 20;
-        } else if (touchX > canvasCenterX && player.x < canvas.width - player.width) {
-            player.x += 20;
-        }
-    });
-
-    setInterval(createCake, 2000); // Crear un pastel cada dos segundos
-    gameLoop();
-
-    // Manejo de eventos para los botones de pausa y reanudar
-    const pauseButton = document.getElementById('pauseButton');
-    const resumeButton = document.getElementById('resumeButton');
-
-    pauseButton.addEventListener('click', pauseGame);
-    resumeButton.addEventListener('click', resumeGame);
-//juego2
-       <!-- Producto Juego 2 -->
-<div class="col-md-12 mt-4">
-    <div class="card product-card">
-        <div class="card-body text-center">
-            <h5 class="card-title">Mini Juego estilo Nintendo</h5>
-            <div id="gameContainer2">
-                <canvas id="gameCanvas2" width="200" height="300"></canvas>
-            </div>
-            <!-- Botones de control -->
-            <div class="mt-3 d-flex justify-content-center">
-                <button id="leftButton" class="btn btn-primary mr-3">⬅️</button>
-                <button id="rightButton" class="btn btn-primary">➡️</button>
-            </div>
-            <!-- Botones pausa/reanudar -->
-            <div class="mt-3">
-                <button id="pauseButton2" class="btn btn-danger mr-2">Pausar</button>
-                <button id="resumeButton2" class="btn btn-success">Reanudar</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const canvas2 = document.getElementById('gameCanvas2');
-    const ctx2 = canvas2.getContext('2d');
-
-    const playerImg2 = new Image();
-    playerImg2.src = 'cursor_cinna.png';
-
-    const player2 = { x: 90, y: 250, width: 50, height: 50 };
-
-    const cakes2 = [];
-    let score2 = 0;
-    let animationId2 = null;
-    let isPaused2 = false;
-
-    function drawPlayer2() {
-        ctx2.drawImage(playerImg2, player2.x, player2.y, player2.width, player2.height);
-    }
-
-    function createCake2() {
-        const cake = { x: Math.random() * (canvas2.width - 30), y: 0, size: 30 };
-        cakes2.push(cake);
-    }
-
-    function updateCakes2() {
-        cakes2.forEach(cake => {
-            cake.y += 2;
-
-            if (cake.x < player2.x + player2.width &&
-                cake.x + cake.size > player2.x &&
-                cake.y < player2.y + player2.height &&
-                cake.y + cake.size > player2.y) {
-                score2++;
-                cake.y = canvas2.height + 100;
-                cake.x = Math.random() * (canvas2.width - 40);
+        function resumeGame() {
+            if (isPaused) {
+                isPaused = false;
+                gameLoop();
             }
+        }
 
-            if (cake.y > canvas2.height) {
-                const index = cakes2.indexOf(cake);
-                cakes2.splice(index, 1);
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'ArrowLeft' && player.x > 0) {
+                player.x -= 20;
+            } else if (event.key === 'ArrowRight' && player.x < canvas.width - player.width) {
+                player.x += 20;
             }
         });
-    }
 
-    function clearCanvas2() {
-        ctx2.clearRect(0, 0, canvas2.width, canvas2.height);
-    }
+        canvas.addEventListener('touchstart', function(event) {
+            event.preventDefault();
+            const touchX = event.touches[0].clientX - canvas.getBoundingClientRect().left;
+            const canvasCenterX = canvas.width / 2;
 
-    function drawCakes2() {
-        cakes2.forEach(cake => {
-            ctx2.font = cake.size + 'px sans-serif';
-            ctx2.fillText('🍰', cake.x, cake.y);
+            if (touchX < canvasCenterX && player.x > 0) {
+                player.x -= 20;
+            } else if (touchX > canvasCenterX && player.x < canvas.width - player.width) {
+                player.x += 20;
+            }
+        }, { passive: false });
+
+        setInterval(createCake, 2000); // Crear un pastel cada dos segundos
+        gameLoop();
+
+        document.getElementById('pauseButton').addEventListener('click', pauseGame);
+        document.getElementById('resumeButton').addEventListener('click', resumeGame);
+    });
+    </script>
+
+    <!-- Juego 2 -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const canvas2 = document.getElementById('gameCanvas2');
+        const ctx2 = canvas2.getContext('2d');
+
+        const playerImg2 = new Image();
+        playerImg2.src = 'cursor_cinna.png';
+
+        const player2 = { x: 90, y: 250, width: 50, height: 50 };
+
+        const cakes2 = [];
+        let score2 = 0;
+        let animationId2 = null;
+        let isPaused2 = false;
+
+        function drawPlayer2() {
+            ctx2.drawImage(playerImg2, player2.x, player2.y, player2.width, player2.height);
+        }
+
+        function createCake2() {
+            if (isPaused2) return;
+            cakes2.push({ x: Math.random() * (canvas2.width - 30), y: 0, size: 30 });
+        }
+
+        function updateCakes2() {
+            for (let i = cakes2.length - 1; i >= 0; i--) {
+                const cake = cakes2[i];
+                cake.y += 2;
+
+                const caught =
+                    cake.x < player2.x + player2.width &&
+                    cake.x + cake.size > player2.x &&
+                    cake.y - cake.size < player2.y + player2.height &&
+                    cake.y > player2.y;
+
+                if (caught) {
+                    score2++;
+                    cakes2.splice(i, 1);
+                } else if (cake.y - cake.size > canvas2.height) {
+                    cakes2.splice(i, 1);
+                }
+            }
+        }
+
+        function clearCanvas2() {
+            ctx2.clearRect(0, 0, canvas2.width, canvas2.height);
+        }
+
+        function drawCakes2() {
+            cakes2.forEach(cake => {
+                ctx2.font = cake.size + 'px sans-serif';
+                ctx2.fillText('🍰', cake.x, cake.y);
+            });
+        }
+
+        function drawScore2() {
+            ctx2.font = '16px Arial';
+            ctx2.fillStyle = '#000';
+            ctx2.fillText('Pasteles comidos: ' + score2, 10, 20);
+        }
+
+        function gameLoop2() {
+            clearCanvas2();
+            drawPlayer2();
+            updateCakes2();
+            drawCakes2();
+            drawScore2();
+            animationId2 = requestAnimationFrame(gameLoop2);
+        }
+
+        function pauseGame2() {
+            if (!isPaused2) {
+                cancelAnimationFrame(animationId2);
+                isPaused2 = true;
+            }
+        }
+
+        function resumeGame2() {
+            if (isPaused2) {
+                isPaused2 = false;
+                gameLoop2();
+            }
+        }
+
+        // Botones de control
+        document.getElementById('leftButton').addEventListener('click', function() {
+            if (player2.x > 0) player2.x -= 20;
         });
-    }
 
-    function drawScore2() {
-        ctx2.font = '16px Arial';
-        ctx2.fillStyle = '#000';
-        ctx2.fillText('Pasteles comidos: ' + score2, 10, 20);
-    }
+        document.getElementById('rightButton').addEventListener('click', function() {
+            if (player2.x < canvas2.width - player2.width) player2.x += 20;
+        });
 
-    function gameLoop2() {
-        clearCanvas2();
-        drawPlayer2();
-        updateCakes2();
-        drawCakes2();
-        drawScore2();
-        animationId2 = requestAnimationFrame(gameLoop2);
-    }
+        // Botones de pausa/reanudar
+        document.getElementById('pauseButton2').addEventListener('click', pauseGame2);
+        document.getElementById('resumeButton2').addEventListener('click', resumeGame2);
 
-    function pauseGame2() {
-        if (!isPaused2) {
-            cancelAnimationFrame(animationId2);
-            isPaused2 = true;
-        }
-    }
-
-    function resumeGame2() {
-        if (isPaused2) {
-            isPaused2 = false;
-            gameLoop2();
-        }
-    }
-
-    // Botones de control
-    document.getElementById('leftButton').addEventListener('click', function() {
-        if (player2.x > 0) player2.x -= 20;
+        setInterval(createCake2, 2000);
+        gameLoop2();
     });
-
-    document.getElementById('rightButton').addEventListener('click', function() {
-        if (player2.x < canvas2.width - player2.width) player2.x += 20;
-    });
-
-    // Botones de pausa/reanudar
-    document.getElementById('pauseButton2').addEventListener('click', pauseGame2);
-    document.getElementById('resumeButton2').addEventListener('click', resumeGame2);
-
-    setInterval(createCake2, 2000); 
-    gameLoop2();
-});
-</script>     
-});
     </script>
 </body>
 </html>
