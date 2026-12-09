@@ -1,0 +1,69 @@
+name: Build Salvando el dia
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'salvando.zip'
+      - '.github/workflows/build-salvando.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Descomprimir salvando.zip
+        run: |
+          mkdir -p build/www build/assets build/tmp_zip
+          unzip -o salvando.zip -d build/tmp_zip
+          INDEX=$(find build/tmp_zip -name index.html -not -path '*__MACOSX*' | head -n 1)
+          if [ -z "$INDEX" ]; then echo "No se encontro index.html dentro de salvando.zip"; exit 1; fi
+          DIR=$(dirname "$INDEX")
+          cp -r "$DIR"/. build/www/
+          if [ -f "$DIR/icon.png" ]; then cp "$DIR/icon.png" build/assets/icon.png; rm -f build/www/icon.png; fi
+          rm -rf build/tmp_zip
+
+      - name: Preparar proyecto Android
+        working-directory: build
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets@3
+          echo '{"appId":"com.salvando.eldia","appName":"Salvando el día","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+
+      - name: Crear icono de la app (S celeste)
+        working-directory: build
+        continue-on-error: true
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff'
+
+      - name: Bloquear vertical y sincronizar
+        working-directory: build
+        run: |
+          sed -i 's/<activity/<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+
+      - name: Compilar APK
+        working-directory: build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: salvando-el-dia-apk
+          path: build/android/app/build/outputs/apk/debug/app-debug.apk
