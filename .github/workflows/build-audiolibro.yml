@@ -1,0 +1,81 @@
+name: Build Audiolibro
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'audiolibro.zip'
+      - '.github/workflows/build-audiolibro.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Descomprimir audiolibro.zip
+        run: |
+          mkdir -p build/www build/assets build/tmp_zip
+          unzip -o audiolibro.zip -d build/tmp_zip
+          INDEX=$(find build/tmp_zip -name index.html -not -path '*__MACOSX*' | head -n 1)
+          if [ -z "$INDEX" ]; then echo "No se encontro index.html dentro de audiolibro.zip"; exit 1; fi
+          DIR=$(dirname "$INDEX")
+          cp -r "$DIR"/. build/www/
+          cp "$DIR/icon.png" build/assets/icon.png
+          mv build/www/native build/native
+          rm -f build/www/icon.png
+          rm -rf build/tmp_zip
+
+      - name: Instalar Capacitor y codificador MP3
+        working-directory: build
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets@3 lamejs@1.2.1
+          LAME=$(find node_modules/lamejs -maxdepth 2 -name lame.min.js | head -n 1)
+          if [ -z "$LAME" ]; then LAME=$(find node_modules/lamejs -maxdepth 2 -name lame.all.js | head -n 1); fi
+          if [ -z "$LAME" ]; then echo "No se encontro lamejs"; exit 1; fi
+          cp "$LAME" www/lame.min.js
+
+      - name: Crear proyecto Android
+        working-directory: build
+        run: |
+          echo '{"appId":"com.audiolibro.app","appName":"Audiolibro","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          PKG=android/app/src/main/java/com/audiolibro/app
+          mkdir -p $PKG
+          cp native/TtsFilePlugin.java native/MainActivity.java $PKG/
+          sed -i 's#<application#<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries><application#' android/app/src/main/AndroidManifest.xml
+
+      - name: Crear icono de la app
+        working-directory: build
+        continue-on-error: true
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#000000' --iconBackgroundColorDark '#000000'
+
+      - name: Sincronizar
+        working-directory: build
+        run: npx cap sync android
+
+      - name: Compilar APK
+        working-directory: build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: audiolibro-apk
+          path: build/android/app/build/outputs/apk/debug/app-debug.apk
